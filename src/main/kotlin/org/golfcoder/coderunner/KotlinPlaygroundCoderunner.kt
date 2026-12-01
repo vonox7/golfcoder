@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 import org.golfcoder.database.pgpayloads.Solution
 import org.golfcoder.httpClient
 import org.golfcoder.utils.bodyOrPrintException
+import kotlin.math.absoluteValue
+import kotlin.random.Random
 
 class KotlinPlaygroundCoderunner : Coderunner(stdinCharLimit = 1_000_000) {
 
@@ -67,6 +69,7 @@ class KotlinPlaygroundCoderunner : Coderunner(stdinCharLimit = 1_000_000) {
     override suspend fun run(code: String, language: Solution.Language, stdin: String): Coderunner.RunResult {
         require(language == Solution.Language.KOTLIN)
         val stdInAsListString = stdin.split("\n").joinToString(",") { "\"\"\"$it\"\"\"" }
+        val randomVariableName = "golfcoderStdInValue${Random.nextInt().absoluteValue}"
 
         val response = httpClient.post("https://api.kotlinlang.org/api/2.4.21/compiler/run") {
             contentType(ContentType.Application.Json)
@@ -78,9 +81,12 @@ class KotlinPlaygroundCoderunner : Coderunner(stdinCharLimit = 1_000_000) {
                             name = "File.kt",
                             // Inject stdin into readLine() function, as Kotlin Playground doesn't have a stdin.
                             // See https://youtrack.jetbrains.com/issue/KT-46705/Kotlin-Playground-Add-support-for-program-input
-                            text = "$code\n\n" +
-                                    "val golfcoderStdInValueThatYouMightNotAccessDirectlyButJustUseReadLine = mutableListOf($stdInAsListString); " +
-                                    "fun readLine(): String? = golfcoderStdInValueThatYouMightNotAccessDirectlyButJustUseReadLine.removeFirstOrNull();",
+                            text = """$code
+                                      val $randomVariableName = mutableListOf($stdInAsListString)
+                                      fun readLine(): String? = $randomVariableName.removeFirstOrNull()
+                                      fun readln(): String? = $randomVariableName.removeFirstOrNull()
+                                      fun readlnOrNull(): String? = $randomVariableName.removeFirstOrNull()
+                                      """,
                             publicId = "",
                         )
                     ),
