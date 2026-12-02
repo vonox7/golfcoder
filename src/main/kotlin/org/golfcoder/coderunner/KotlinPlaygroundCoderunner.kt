@@ -84,7 +84,7 @@ class KotlinPlaygroundCoderunner : Coderunner(stdinCharLimit = 1_000_000) {
                             text = """$code
                                       val $randomVariableName = mutableListOf($stdInAsListString)
                                       fun readLine(): String? = $randomVariableName.removeFirstOrNull()
-                                      fun readln(): String? = $randomVariableName.removeFirstOrNull()
+                                      fun readln(): String = $randomVariableName.removeFirstOrNull() ?: throw Exception("EOF has already been reached")
                                       fun readlnOrNull(): String? = $randomVariableName.removeFirstOrNull()
                                       """,
                             publicId = "",
