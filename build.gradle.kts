@@ -49,6 +49,7 @@ dependencies {
     implementation("org.jetbrains.exposed:exposed-json:$exposed_version")
     implementation("org.jetbrains.exposed:exposed-kotlin-datetime:$exposed_version")
     implementation("org.postgresql:r2dbc-postgresql:1.1.3.RELEASE")
+    implementation("io.r2dbc:r2dbc-pool:1.0.3.RELEASE")
     implementation("io.sentry:sentry:8.66.0")
 }
 

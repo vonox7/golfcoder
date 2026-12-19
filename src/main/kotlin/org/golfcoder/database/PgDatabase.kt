@@ -1,6 +1,9 @@
 package org.golfcoder.database
 
 import io.ktor.http.*
+import io.r2dbc.pool.ConnectionPool
+import io.r2dbc.pool.ConnectionPoolConfiguration
+import io.r2dbc.spi.ConnectionFactories
 import io.r2dbc.spi.ConnectionFactoryOptions
 import org.golfcoder.database.pgpayloads.ExpectedOutputTable
 import org.golfcoder.database.pgpayloads.LeaderboardPositionTable
@@ -11,26 +14,36 @@ import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabaseConfig
 import org.jetbrains.exposed.v1.r2dbc.R2dbcTransaction
 import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
+import java.time.Duration
 
 suspend fun connectToPostgres(): R2dbcDatabase {
     // DATABASE_URL=postgresql://[user]:[password]@[url]:[port]/[dbname]
     val databaseUrl = System.getenv("DATABASE_URL") ?: "postgresql://postgres@localhost:5432/golfcoder"
     val url = Url(databaseUrl)
 
-    return R2dbcDatabase.connect(
-        url = "r2dbc:postgresql://${url.host}:${url.port}${url.encodedPath}",
-        driver = "postgresql",
-        user = url.user!!,
-        password = url.password ?: "",
-        databaseConfig = R2dbcDatabaseConfig.Builder()
-            .apply {
-                connectionFactoryOptions {
-                    if (url.parameters["ssl"] == "true") {
-                        option(ConnectionFactoryOptions.SSL, true)
-                    }
-                }
+    val databaseConfig = R2dbcDatabaseConfig.Builder().apply {
+        setUrl("r2dbc:postgresql://${url.host}:${url.port}${url.encodedPath}")
+        connectionFactoryOptions {
+            option(ConnectionFactoryOptions.DRIVER, "postgresql")
+            option(ConnectionFactoryOptions.USER, url.user!!)
+            url.password?.takeUnless { it.isEmpty() }?.let { option(ConnectionFactoryOptions.PASSWORD, it) }
+            if (url.parameters["ssl"] == "true") {
+                option(ConnectionFactoryOptions.SSL, true)
             }
-    ).apply {
+        }
+    }
+
+    // Reuse connections, as each new connection leaks a UDP socket from the DNS lookup of the database host.
+    val connectionPool = ConnectionPool(
+        ConnectionPoolConfiguration.builder(ConnectionFactories.get(databaseConfig.connectionFactoryOptions))
+            .initialSize(2)
+            .maxSize(10)
+            .maxIdleTime(Duration.ofMinutes(30))
+            .validationQuery("SELECT 1")
+            .build()
+    )
+
+    return R2dbcDatabase.connect(connectionPool, databaseConfig).apply {
         suspendTransaction {
             migrateDb()
         }
